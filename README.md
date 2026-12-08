@@ -24,7 +24,7 @@ picks the cheapest exact method per case instead of one method for all:
 | `n * W <= 2,000,000` | DP over capacity | O(n·W) cells |
 | `n * total_value <= 2,000,000` | DP over value (min weight per value) | O(n·V) cells |
 | `n <= 30` | Meet in the middle | O(2^(n/2)) |
-| None of the above (guaranteed not to happen) | Pareto-frontier fallback | — |
+| None of the above (guaranteed not to happen) | Pareto-frontier fallback (linear merge, one pair per weight, at most W+1 pairs) | — |
 
 Before dispatching, items heavier than `W` are dropped (never usable) and
 items of value `0` are dropped (never change the answer). When several
@@ -36,7 +36,14 @@ DP, a huge-`W` case with `n <= 30` takes meet-in-the-middle.
 
 - **One-shot I/O:** the whole input is read and parsed at once
   (`data.split()` + `map(int, ...)`), answers joined and written in one
-  `write()`.
+  `write()`. Per case, the item block is sliced out whole and turned into
+  `(weight, value)` pairs with one list comprehension over `zip` of the
+  even/odd slices (unusable items filtered in the same comprehension),
+  with total weight/value from `sum()` — no per-pair Python loop.
+- **Pareto-frontier fallback** merges linearly instead of re-sorting per
+  item (both lists are already weight-sorted) and collapses equal weights
+  to the max value, so the frontier holds at most W+1 pairs and cannot
+  blow up on many same-weight items.
 - **DP inner loops are list comprehensions**, not Python `for` loops:
   `dp[w:] = [max(dp[c], dp[c-w] + v) ...]`. The right-hand side is built
   from the pre-item table, so each item is used at most once (0/1, never

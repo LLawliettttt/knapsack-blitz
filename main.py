@@ -111,17 +111,40 @@ def mitm(items, W):
 def frontier(items, W):
     """Pareto-frontier method (slow; safety net only).
 
-    Keeps the sorted list of (weight, value) pairs no other pair beats.
-    Used only if a case met none of the four bounds, which the bounty
-    guarantees never happens.
+    Keeps the sorted list of (weight, value) pairs no other pair beats:
+    weights strictly increasing, values strictly increasing, one pair per
+    weight (the best value for that weight).  Used only if a case met none
+    of the four bounds, which the bounty guarantees never happens.
+
+    The merge is linear, not a re-sort per item: `pairs` is sorted by
+    weight, and `new` is sorted too (adding a constant weight preserves
+    order), so the two lists merge in one pass.  Equal weights are
+    collapsed to the max value while merging -- a lower value at the same
+    weight is dominated, so dropping it cannot change the answer -- which
+    bounds the frontier at W+1 pairs (one per distinct weight) instead of
+    letting it grow without bound.  The prune in the same pass keeps only
+    strictly increasing values, exactly as before.
     """
     pairs = [(0, 0)]
     for w, v in items:
         new = [(a + w, b + v) for a, b in pairs if a + w <= W]
-        merged = sorted(pairs + new)
+        i = j = 0
+        ni = len(pairs)
+        nj = len(new)
         pruned = []
         best = -1
-        for a, b in merged:
+        while i < ni or j < nj:
+            if j >= nj or (i < ni and pairs[i][0] < new[j][0]):
+                a, b = pairs[i]
+                i += 1
+            elif i >= ni or new[j][0] < pairs[i][0]:
+                a, b = new[j]
+                j += 1
+            else:  # same weight: keep the max value
+                a = pairs[i][0]
+                b = pairs[i][1] if pairs[i][1] >= new[j][1] else new[j][1]
+                i += 1
+                j += 1
             if b > best:
                 best = b
                 pruned.append((a, b))
@@ -183,17 +206,12 @@ def main():
         n_in = a[p]
         W = a[p + 1]
         p += 2
-        items = []
-        tw = 0
-        tv = 0
-        for _ in range(n_in):
-            w = a[p]
-            v = a[p + 1]
-            p += 2
-            if w <= W and v:
-                items.append((w, v))
-                tw += w
-                tv += v
+        blk = a[p:p + 2 * n_in]
+        p += 2 * n_in
+        items = [(w, v) for w, v in zip(blk[0::2], blk[1::2])
+                 if w <= W and v]
+        tw = sum(w for w, _ in items)
+        tv = sum(v for _, v in items)
         append(str(solve_case(items, W, tw, tv)))
     oname = name[:-3] + '.out' if name.endswith('.in') else name + '.out'
     with open('/output/' + oname, 'wb') as f:
